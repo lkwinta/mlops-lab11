@@ -83,16 +83,16 @@ jobs:
     # `REGISTRY` (ECR host from the login step),
     # `REPOSITORY` (the workflow-level `ECR_REPOSITORY`),
     # `IMAGE_TAG` (`github.sha`, so each commit gets its own immutable tag).
-    # `docker build` then `docker tag` then `docker push` ships the image to ECR.
+    # Lambda needs a single image manifest. Build attestations would create an OCI index.
     - name: Build and Push Docker image
       env:
         REGISTRY: ${{ steps.login-ecr.outputs.registry }}
         REPOSITORY: ${{ env.ECR_REPOSITORY }}
         IMAGE_TAG: ${{ github.sha }}
       run: |
-        docker build -t $REPOSITORY:$IMAGE_TAG .
-        docker tag $REPOSITORY:$IMAGE_TAG $REGISTRY/$REPOSITORY:$IMAGE_TAG
-        docker push $REGISTRY/$REPOSITORY:$IMAGE_TAG
+        docker buildx build --platform linux/amd64 \
+          --provenance=false --sbom=false \
+          --tag "$REGISTRY/$REPOSITORY:$IMAGE_TAG" --push .
 
     - name: Delete stack if in rollback state
       run: bash scripts/recover_rollback.sh
